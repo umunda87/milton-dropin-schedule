@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milton kids drop-in schedule</title>
+<meta name="description" content="Town of Milton drop-in sports and swimming, filtered to the ages that can actually attend. Rebuilt every morning from the Town's booking system.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky filter bar over a single column of day cards. */
+:root{
+  color-scheme: light;
+  --bg:#f3f6f8; --surface:#fff; --ink:#16222c; --muted:#5b6e7d; --line:#dbe3e9;
+  --accent:#0f5c8c; --swim:#0b6f78; --warn:#a8491a; --free:#1a7347; --chip:#e8eef3;
+  --display:'Archivo','Arial Narrow',Helvetica,sans-serif;
+  --body:'Source Sans 3',-apple-system,Segoe UI,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#0d1318; --surface:#161f27; --ink:#e7eef4; --muted:#93a5b4; --line:#26323d;
+    --accent:#5fb3e9; --swim:#46c3cc; --warn:#e6894f; --free:#58c38d; --chip:#202c36;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0d1318; --surface:#161f27; --ink:#e7eef4; --muted:#93a5b4; --line:#26323d;
+  --accent:#5fb3e9; --swim:#46c3cc; --warn:#e6894f; --free:#58c38d; --chip:#202c36;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:960px;margin:0 auto;padding:24px 16px 64px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(25px,5vw,36px);letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 14px;font-size:17px}
+
+.status{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 4px}
+.stamp{font-size:14px;color:var(--muted)}
+.stamp b{color:var(--ink);font-weight:600}
+button.refresh{
+  font:inherit;font-family:var(--display);font-weight:600;font-size:14px;cursor:pointer;
+  background:var(--surface);color:var(--accent);border:1px solid var(--accent);
+  padding:5px 13px;border-radius:7px;
+}
+button.refresh:hover{background:var(--accent);color:#fff}
+button.refresh[disabled]{opacity:.55;cursor:default;background:var(--surface);color:var(--muted);border-color:var(--line)}
+button.refresh:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.bar{position:sticky;top:0;z-index:5;margin:18px 0 20px;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid var(--line)}
+.bar h2{font-family:var(--display);font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 7px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.chips:last-child{margin-bottom:0}
+button.chip{font:inherit;font-size:14px;cursor:pointer;background:var(--chip);color:var(--ink);border:1px solid transparent;padding:6px 13px;border-radius:999px}
+button.chip:hover{border-color:var(--line)}
+button.chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.day{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.day>h3{font-family:var(--display);font-weight:600;font-size:15px;margin:0;padding:11px 16px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.day>h3 .dow{letter-spacing:.04em;text-transform:uppercase;font-size:13px;color:var(--muted)}
+.day.today>h3{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.day.today>h3 .flag{font-size:11px;letter-spacing:.07em;text-transform:uppercase;background:var(--accent);color:#fff;padding:2px 7px;border-radius:4px}
+ul.rows{list-style:none;margin:0;padding:0}
+ul.rows li{display:grid;grid-template-columns:140px 1fr auto;gap:4px 14px;align-items:baseline;padding:9px 16px;border-top:1px solid var(--line)}
+ul.rows li:first-child{border-top:none}
+.t{font-variant-numeric:tabular-nums;font-size:14.5px;color:var(--muted);white-space:nowrap}
+.n{font-weight:600}
+.n .where{display:block;font-weight:400;font-size:14px;color:var(--muted)}
+.n .note{display:block;font-weight:400;font-size:13.5px;color:var(--warn)}
+.tag{font-family:var(--display);font-size:11.5px;font-weight:600;letter-spacing:.04em;padding:3px 8px;border-radius:5px;white-space:nowrap;background:var(--chip);color:var(--muted)}
+li.swim .n{color:var(--swim)}
+li.swim .tag{background:color-mix(in srgb,var(--swim) 14%,transparent);color:var(--swim)}
+li.full{opacity:.55}
+.tag.gone{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
+.tag.free{background:color-mix(in srgb,var(--free) 15%,transparent);color:var(--free)}
+.tag.spots{background:color-mix(in srgb,var(--free) 13%,transparent);color:var(--free)}
+.none{padding:12px 16px;color:var(--muted);font-size:14.5px}
+.msg{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;color:var(--muted)}
+.msg.bad{border-color:var(--warn);color:var(--warn)}
+
+.key{margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.key h3{font-family:var(--display);font-size:15px;margin:0 0 10px;font-weight:600}
+.key dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0 0 14px;font-size:14.5px}
+.key dt{font-weight:600;font-family:var(--display);font-size:13px;padding-top:1px}
+.key dd{margin:0;color:var(--muted)}
+.key ul{margin:0;padding-left:19px;color:var(--muted);font-size:14.5px}
+.key li{margin-bottom:5px}
+.cta{display:inline-block;margin:14px 8px 0 0;font-family:var(--display);font-weight:600;background:var(--accent);color:#fff;text-decoration:none;padding:10px 17px;border-radius:8px;font-size:15px}
+.cta:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:560px){
+  ul.rows li{grid-template-columns:1fr auto}
+  .t{grid-column:1 / -1}
+  .key dl{grid-template-columns:1fr;gap:2px}
+  .key dd{margin-bottom:7px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Milton kids drop-in schedule</h1>
+  <p class="sub">Drop-in sports and swimming at Town of Milton facilities, filtered to the ages that can actually attend.</p>
+
+  <div class="status">
+    <span class="stamp" id="stamp">Loading the schedule&hellip;</span>
+    <button class="refresh" id="refresh" type="button">Refresh</button>
+  </div>
+
+  <div class="bar">
+    <h2>Child&rsquo;s age</h2>
+    <div class="chips" id="ages"></div>
+    <h2>Sport</h2>
+    <div class="chips" id="sports"></div>
+  </div>
+
+  <div id="out"><p class="msg">Loading&hellip;</p></div>
+
+  <section class="key">
+    <h3>Reading this</h3>
+    <dl>
+      <dt>MSC</dt><dd>Milton Sports Centre &middot; 605 Santa Maria Blvd</dd>
+      <dt>MLC</dt><dd>Milton Leisure Centre &middot; 1100 Main St E</dd>
+      <dt>SCC</dt><dd>Sherwood Community Centre &middot; 6355 Sixth Line</dd>
+      <dt>MNCC</dt><dd>Mattamy National Cycling Centre &middot; 2015 Pan Am Blvd</dd>
+    </dl>
+    <ul>
+      <li><strong>&ldquo;Adult plays&rdquo;</strong> means at least one adult must register and actively take part. Unregistered parents wait in the building, not in the gym. That applies to every <em>12 &amp; under</em> and <em>Family</em> session.</li>
+      <li><strong>Youth &amp; Adult sessions are 13+</strong> by the Town&rsquo;s own age restriction, so they will not take a 12-year-old.</li>
+      <li><strong>Swimming</strong> carries no age restriction, but children under 10 need an adult in the water with them.</li>
+      <li>Bring your own ball, racquet or paddle. Nothing is lent out at the session, though some front desks lend equipment separately.</li>
+      <li>Fees run <strong>$0&ndash;$6.53</strong> by age and residency; 13&ndash;17 sessions cap lower, and a Play &amp; Sport Membership covers drop-ins instead.</li>
+      <li><strong>Pre-registration is recommended for everything</strong> and required for a few. Sessions do fill &mdash; book rather than just showing up.</li>
+      <li>Spot counts are only published by the Town a few days out, so later dates show times but no availability.</li>
+    </ul>
+    <a class="cta" href="https://townofmilton.perfectmind.com/23453/Clients/BookMe4BookingPages/Classes?calendarId=609b9164-19cb-4055-83e7-cb43fa6cbda9&amp;widgetId=15f6af07-39c5-473e-b053-96653f77a406&amp;embed=False">Book drop-in sports</a>
+    <a class="cta" href="https://townofmilton.perfectmind.com/23453/Clients/BookMe4BookingPages/Classes?calendarId=ee623f9d-91e7-4cdf-a62a-27b7bf50bad0&amp;widgetId=15f6af07-39c5-473e-b053-96653f77a406&amp;embed=False">Book drop-in swimming</a>
+  </section>
+</div>
+
+<script>
+var DATA = null, age = 'any', sport = 'any';
+var AGES = [['any','Any age'],['8','8'],['9','9'],['10','10'],['11','11'],['12','12'],['13','13']];
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+function fitsAge(s){
+  if (age === 'any') return true;
+  var a = Number(age);
+  if (s.ageMin !== null && a < s.ageMin) return false;
+  if (s.ageMax !== null && a > s.ageMax) return false;
+  return true;
+}
+function keep(s){ return fitsAge(s) && (sport === 'any' || s.sport === sport); }
+
+function dayName(iso){
+  var d = new Date(iso + 'T12:00:00');
+  return {
+    dow: d.toLocaleDateString('en-CA', { weekday: 'long' }),
+    nice: d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
+  };
+}
+function todayISO(){
+  var n = new Date();
+  return n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0') + '-' + String(n.getDate()).padStart(2,'0');
+}
+
+function rowHTML(s){
+  var cls = (s.kind === 'swim' ? 'swim ' : '') + (s.full || s.closed ? 'full' : '');
+  var tag = s.full ? '<span class="tag gone">Full</span>'
+    : s.closed ? '<span class="tag">Closed</span>'
+    : s.free ? '<span class="tag free">Free</span>'
+    : /spot/.test(s.spots) ? '<span class="tag spots">' + esc(s.spots) + '</span>'
+    : '<span class="tag">' + esc(s.ageLabel) + '</span>';
+  var bits = [];
+  if (s.adult) bits.push('adult plays');
+  if (s.gender) bits.push(s.gender.toLowerCase());
+  if (s.note) bits.push(s.note.toLowerCase());
+  var where = esc(s.location) + (s.facility ? ' &middot; ' + esc(s.facility) : '');
+  return '<li class="' + cls + '">'
+    + '<span class="t">' + esc(s.time) + '</span>'
+    + '<span class="n">' + esc(s.name)
+    + '<span class="where">' + where + ' &middot; ' + esc(s.ageLabel) + '</span>'
+    + (bits.length ? '<span class="note">' + esc(bits.join(' &middot; ')).replace(/&amp;middot;/g,'&middot;') + '</span>' : '')
+    + '</span>' + tag + '</li>';
+}
+
+function render(){
+  var out = document.getElementById('out');
+  if (!DATA) return;
+  var t = todayISO(), html = '', shown = 0;
+  DATA.days.forEach(function(d){
+    if (d.date < t) return;                       // don't show days already gone
+    var rows = d.sessions.filter(keep);
+    var nm = dayName(d.date);
+    html += '<section class="day' + (d.date === t ? ' today' : '') + '">'
+      + '<h3><span class="dow">' + nm.dow + '</span><span>' + nm.nice + '</span>'
+      + (d.date === t ? '<span class="flag">Today</span>' : '') + '</h3>';
+    if (!rows.length) html += '<p class="none">Nothing for these filters.</p>';
+    else { html += '<ul class="rows">' + rows.map(rowHTML).join('') + '</ul>'; shown += rows.length; }
+    html += '</section>';
+  });
+  out.innerHTML = html || '<p class="msg">No upcoming sessions in the data.</p>';
+  var cEl = document.getElementById('count'); if (cEl) cEl.textContent = shown + ' session' + (shown === 1 ? '' : 's');
+}
+
+function chips(){
+  document.getElementById('ages').innerHTML = AGES.map(function(a){
+    return '<button class="chip" type="button" data-age="' + a[0] + '" aria-pressed="' + (a[0] === age) + '">' + a[1] + '</button>';
+  }).join('');
+  var list = {};
+  DATA.days.forEach(function(d){ d.sessions.forEach(function(s){ list[s.sport] = 1; }); });
+  var keys = ['any'].concat(Object.keys(list).sort());
+  document.getElementById('sports').innerHTML = keys.map(function(k){
+    return '<button class="chip" type="button" data-sport="' + esc(k) + '" aria-pressed="' + (k === sport) + '">' + (k === 'any' ? 'All sports' : esc(k)) + '</button>';
+  }).join('');
+}
+
+function stampText(){
+  var el = document.getElementById('stamp');
+  var when = new Date(DATA.generatedAt);
+  var mins = Math.round((Date.now() - when.getTime()) / 60000);
+  var ago = mins < 60 ? mins + ' min ago'
+    : mins < 1440 ? Math.round(mins / 60) + ' h ago'
+    : Math.round(mins / 1440) + ' d ago';
+  el.innerHTML = 'Schedule from the Town&rsquo;s booking system, pulled <b>' + ago + '</b> ('
+    + when.toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    + '). <span id="count"></span>';
+}
+
+function load(bust){
+  var btn = document.getElementById('refresh');
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+  return fetch('data.json' + (bust ? '?t=' + Date.now() : ''), { cache: bust ? 'reload' : 'default' })
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(j){
+      DATA = j;
+      chips(); stampText(); render();
+      btn.disabled = false; btn.textContent = 'Refresh';
+    })
+    .catch(function(e){
+      document.getElementById('out').innerHTML =
+        '<p class="msg bad">Could not load the schedule (' + esc(e.message) + '). '
+        + 'The booking links at the bottom of this page still work.</p>';
+      document.getElementById('stamp').textContent = 'Schedule unavailable.';
+      btn.disabled = false; btn.textContent = 'Try again';
+    });
+}
+
+document.addEventListener('click', function(e){
+  var c = e.target.closest('button.chip');
+  if (c){
+    if (c.dataset.age !== undefined) age = c.dataset.age;
+    if (c.dataset.sport !== undefined) sport = c.dataset.sport;
+    chips(); render(); return;
+  }
+  if (e.target.closest('#refresh')) load(true);
+});
+
+load(false);
+</script>
+</body>
+</html>
