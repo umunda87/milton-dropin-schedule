@@ -220,24 +220,36 @@ function genderOnly(r) {
 
   const kept = all
     .filter(r => fitsKid(r))
+    // Emit only the fields the page renders: the descriptions are long and unused,
+    // and this file is fetched by every visitor.
     .map(r => {
       const b = ageBounds(r);
       return {
-        ...r,
+        id: r.id,
+        date: r.date,
         name: tidy(r.name),
-        rawName: r.name,
-        note: regNote(r.name),
-        holiday: /holiday addition/i.test(r.name),
+        time: r.time,
+        start: r.start,
+        location: r.location,
+        facility: r.facility,
+        price: r.price,
+        spots: r.spots,
+        kind: r.kind,
         sport: sportOf(r),
         adult: adultPlays(r),
         gender: genderOnly(r),
+        note: regNote(r.name),
+        holiday: /holiday addition/i.test(r.name),
         ageMin: b.min,
         ageMax: b.max,
         ageLabel: b.min !== null && b.max !== null ? `${b.min}–${b.max}`
                 : b.max !== null ? `${b.max} & under`
                 : b.min !== null ? `${b.min}+`
                 : 'All ages',
-        full: /^(full|closed)$/i.test(r.spots) || /^closed$/i.test(r.status),
+        // "Full" means the session is booked out; "Closed" means booking has shut
+        // (normally because the session has already started). They read differently.
+        full: /^full$/i.test(r.spots),
+        closed: /^closed$/i.test(r.status) && !/^full$/i.test(r.spots),
         free: /^no fee$/i.test(r.price) || /^free /i.test(r.name),
       };
     })
