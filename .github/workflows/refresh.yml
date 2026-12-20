@@ -36,13 +36,31 @@ jobs:
         run: |
           if git diff --quiet -- data.json; then
             echo "No change in data.json."
-          else
-            git config user.name  "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data.json
-            git commit -m "Refresh schedule: $(date -u '+%Y-%m-%d %H:%M UTC')"
-            git push
+            exit 0
           fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "Refresh schedule: $(date -u '+%Y-%m-%d %H:%M UTC')"
+          # If another run pushed first, take our freshly scraped copy and retry.
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+            echo "Push rejected; rebasing onto origin/main and retrying."
+            git fetch origin main
+            git checkout --ours -- data.json || true
+            git -c rebase.autoStash=true rebase -X ours origin/main || {
+              git rebase --abort || true
+              git reset --hard origin/main
+              node scrape.js
+              git add data.json
+              git commit -m "Refresh schedule: $(date -u '+%Y-%m-%d %H:%M UTC')" || exit 0
+            }
+          done
+          echo "::error::Could not push the refreshed schedule after 3 attempts."
+          exit 1
 
   deploy:
     needs: refresh
